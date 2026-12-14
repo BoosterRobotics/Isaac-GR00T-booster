@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>G1 AWR 价值函数</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>G1 AWR 价值函数</h1>
+        <p id="modelMeta">正在载入 checkpoint...</p>
+      </div>
+      <div class="scale-key" title="价值头训练时使用的归一化尺度">
+        <span class="scale-dot"></span>
+        <span>V(s), G / 500</span>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <div class="filters">
+          <label>批次<select id="batchFilter"><option value="all">全部批次</option></select></label>
+          <label>结果<select id="outcomeFilter"><option value="all">成功 + 失败</option><option value="success">成功</option><option value="failure">失败</option></select></label>
+          <label>介入<select id="interventionFilter"><option value="all">全部</option><option value="yes">有介入</option><option value="no">无介入</option><option value="na">不适用</option></select></label>
+        </div>
+        <div class="sample-heading">
+          <span>样本</span><strong id="sampleCount">0</strong>
+        </div>
+        <div id="coverageNote" class="coverage-note"></div>
+        <div id="sampleList" class="sample-list" aria-live="polite"></div>
+      </aside>
+
+      <main class="main">
+        <section class="episode-bar">
+          <button id="previousEpisode" class="icon-button" type="button" title="上一条" aria-label="上一条">&lt;</button>
+          <div class="episode-title">
+            <div><strong id="episodeName">Episode</strong><span id="episodeBadges"></span></div>
+            <p id="taskText"></p>
+          </div>
+          <button id="nextEpisode" class="icon-button" type="button" title="下一条" aria-label="下一条">&gt;</button>
+        </section>
+
+        <section class="content-grid">
+          <div class="media-column">
+            <video id="episodeVideo" controls playsinline preload="metadata"></video>
+            <div class="now-grid">
+              <div><span>当前 V(s)</span><strong id="currentValue">--</strong></div>
+              <div><span>目标 G/500</span><strong id="currentTarget">--</strong></div>
+              <div><span>时刻</span><strong id="currentTime">--</strong></div>
+            </div>
+            <div id="summaryStrip" class="summary-strip"></div>
+          </div>
+
+          <div class="chart-column">
+            <div class="chart-header">
+              <div>
+                <h2>价值轨迹</h2>
+                <p>青线为 10 帧 V(s)，灰线为逐帧 MC return，灰点为训练锚点</p>
+              </div>
+              <div class="legend">
+                <span><i class="legend-value"></i>V(s)</span>
+                <span><i class="legend-target"></i>逐帧 G/500</span>
+              </div>
+            </div>
+            <div id="chartWrap" class="chart-wrap">
+              <canvas id="valueChart"></canvas>
+              <div id="chartTooltip" class="chart-tooltip" hidden></div>
+            </div>
+            <div class="timeline-block">
+              <div class="track-label"><span>进展</span><span class="track-legend"><i class="positive"></i>正向<i class="no-progress"></i>无进展<i class="negative"></i>负向</span></div>
+              <div id="progressTrack" class="event-track"></div>
+              <div class="track-label"><span>人工介入</span><span id="interventionDuration"></span></div>
+              <div id="interventionTrack" class="event-track intervention-track"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

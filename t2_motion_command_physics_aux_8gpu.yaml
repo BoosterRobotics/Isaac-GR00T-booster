@@ -1,0 +1,348 @@
+version: v1
+
+# The explicit /Workspace2 mount is read-only in the training pod. The YAML
+# directory (and this repository) is auto-mounted separately and remains writable.
+image: 192.168.6.2:5000/ai/booster-train:isaaclab2.2.1_isaacsim5.0.0
+
+placement:
+  gpuPool: h20
+resources:
+  gpu: 8
+  cpu: 64
+  memory: "512Gi"
+  scratchSize: "100Gi"
+  shm: "32Gi"
+
+mounts:
+  - hostPath: /Workspace2/liuxinpeng
+    mountPath: /workspace/project/liuxinpeng
+  - hostPath: /Workspace2/hanjunwei/gitRepo/IM_retargeter/outputs2/Bones-npz
+    mountPath: /workspace/project/bones-seed-npz
+
+command: |
+  #!/usr/bin/env bash
+  set -euo pipefail
+  trap 'rc=$?; echo "[t2-pretrain] failed at line $LINENO: $BASH_COMMAND (exit $rc)" >&2' ERR
+
+  log() {
+    echo "[t2-pretrain] $*" >&2
+  }
+
+  require_readable() {
+    if [[ ! -r "$1" ]]; then
+      log "required path is not readable: $1"
+      exit 2
+    fi
+  }
+
+  require_file() {
+    if [[ ! -f "$1" ]]; then
+      log "required file is missing: $1"
+      exit 2
+    fi
+  }
+
+  require_dir() {
+    if [[ ! -d "$1" ]]; then
+      log "required directory is missing: $1"
+      exit 2
+    fi
+  }
+
+  require_executable() {
+    if [[ ! -x "$1" ]]; then
+      log "required executable is missing or not executable: $1"
+      exit 2
+    fi
+  }
+
+  setup_cuda_compiler() {
+    local candidate
+    local nvcc_version
+    local nvcc_path
+    local candidates=("${CUDA_HOME:-}" /usr/local/cuda /usr/local/cuda-12.8 /usr/local/cuda-12.9)
+
+    if nvcc_path=$(command -v nvcc 2>/dev/null); then
+      candidates=("$(dirname "$(dirname "$nvcc_path")")" "${candidates[@]}")
+    fi
+
+    # Prefer a real toolkit already provided by the worker or image.
+    for candidate in "${candidates[@]}"; do
+      [[ -n "$candidate" ]] || continue
+      if [[ -x "$candidate/bin/nvcc" ]]; then
+        nvcc_version=$("$candidate/bin/nvcc" -V 2>&1) || continue
+        if [[ "$nvcc_version" != *"release 12."* ]]; then
+          log "ignoring incompatible CUDA compiler at $candidate/bin/nvcc: $nvcc_version"
+          continue
+        fi
+        CUDA_HOME=$candidate
+        export CUDA_HOME
+        export PATH=$CUDA_HOME/bin:$PATH
+        log "using existing CUDA compiler: $CUDA_HOME/bin/nvcc"
+        printf '%s\n' "$nvcc_version"
+        return 0
+      fi
+    done
+
+    # The image has CUDA runtime libraries but no compiler. Download only the
+    # NVIDIA compiler redistributable into task-local scratch; do not modify
+    # the image or the archived Python environment. The similarly named PyPI
+    # package contains ptxas/headers but not the nvcc frontend.
+    local nvcc_archive=$TASK_LOCAL_ROOT/cuda_nvcc-linux-x86_64-12.8.93.tar.xz
+    local nvcc_download_root=$TASK_LOCAL_ROOT/cuda-nvcc-redist
+    local toolchain_root=$TASK_LOCAL_ROOT/cuda-12.8
+    local runtime_root
+    local nvcc_root
+    local nvcc_url=${CUDA_NVCC_URL:-https://developer.download.nvidia.cn/compute/cuda/redist/cuda_nvcc/linux-x86_64/cuda_nvcc-linux-x86_64-12.8.93-archive.tar.xz}
+
+    log "no existing nvcc found; downloading CUDA compiler redistributable from $nvcc_url"
+    mkdir -p "$nvcc_download_root"
+    if ! curl -fL --retry 4 --retry-delay 2 --connect-timeout 10 \
+      --max-time "${CUDA_NVCC_DOWNLOAD_TIMEOUT:-600}" \
+      -o "$nvcc_archive" "$nvcc_url"; then
+      log "failed to download CUDA compiler redistributable; set CUDA_NVCC_URL to a reachable mirror"
+      exit 2
+    fi
+
+    if ! tar -xJf "$nvcc_archive" -C "$nvcc_download_root"; then
+      log "failed to extract CUDA compiler redistributable: $nvcc_archive"
+      exit 2
+    fi
+    nvcc_path=$(find "$nvcc_download_root" -type f -path '*/bin/nvcc' -print -quit)
+    if [[ -z "$nvcc_path" ]]; then
+      log "CUDA compiler redistributable did not contain bin/nvcc"
+      exit 2
+    fi
+    nvcc_root=$(dirname "$(dirname "$nvcc_path")")
+    require_executable "$nvcc_path"
+
+    rm -rf "$toolchain_root"
+    mkdir -p "$toolchain_root"
+    ln -s "$nvcc_root/bin" "$toolchain_root/bin"
+    if [[ -d "$nvcc_root/nvvm" ]]; then
+      ln -s "$nvcc_root/nvvm" "$toolchain_root/nvvm"
+    fi
+    if [[ -d "$nvcc_root/include" ]]; then
+      ln -s "$nvcc_root/include" "$toolchain_root/include"
+    fi
+
+    # PyTorch's CUDA runtime wheel already carries the CUDA headers and
+    # libcudart needed if a CUDA extension is loaded later.
+    runtime_root=$(python - <<'PY'
+  try:
+      from pathlib import Path
+      import nvidia.cuda_runtime as cuda_runtime
+  except Exception:
+      print("")
+  else:
+      print(Path(cuda_runtime.__file__).parent)
+  PY
+    )
+    if [[ -n "$runtime_root" && ! -e "$toolchain_root/include" && -d "$runtime_root/include" ]]; then
+      ln -s "$runtime_root/include" "$toolchain_root/include"
+    fi
+    if [[ -n "$runtime_root" && -d "$runtime_root/lib" ]]; then
+      ln -s "$runtime_root/lib" "$toolchain_root/lib64"
+    elif [[ ! -e "$toolchain_root/include" ]]; then
+      log "CUDA runtime wheel headers/libs were not found; nvcc probing can continue, but CUDA JIT builds may fail"
+    fi
+
+    CUDA_HOME=$toolchain_root
+    export CUDA_HOME
+    export PATH=$CUDA_HOME/bin:$PATH
+    export LD_LIBRARY_PATH=$CUDA_HOME/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+    log "using redistributable CUDA compiler: $CUDA_HOME/bin/nvcc"
+    nvcc_version=$("$CUDA_HOME/bin/nvcc" -V 2>&1) || {
+      log "redistributable nvcc failed to execute"
+      exit 2
+    }
+    if [[ "$nvcc_version" != *"release 12."* ]]; then
+      log "redistributable nvcc is not CUDA 12: $nvcc_version"
+      exit 2
+    fi
+    printf '%s\n' "$nvcc_version"
+  }
+  REPO_ROOT=/workspace/project/Isaac-GR00T
+  STORAGE_ROOT=/workspace/project/liuxinpeng
+  TASK_LOCAL_ROOT=${TASK_LOCAL_ROOT:-/tmp/isaac-groot-t2-command-$BASHPID}
+  ENV_CACHE_ROOT=${ENV_CACHE_ROOT:-$TASK_LOCAL_ROOT/env}
+  ENV_ROOT=${ENV_ROOT:-$ENV_CACHE_ROOT/isaac-groot-venv}
+  PYTHON_ROOT=${PYTHON_ROOT:-$ENV_CACHE_ROOT/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu}
+  ENV_READY_MARKER=$ENV_CACHE_ROOT/.migration-ready
+  VENV_ARCHIVE=$STORAGE_ROOT/isaac-groot-venv-py312-cu128.tar.zst
+  PYTHON_ARCHIVE=$STORAGE_ROOT/isaac-groot-python-runtime-py312.tar.zst
+  HF_HOME=/workspace/project/liuxinpeng/cache/huggingface
+  HF_HUB_CACHE=$HF_HOME/hub
+  TASK_CACHE_ROOT=${TASK_CACHE_ROOT:-$TASK_LOCAL_ROOT/cache}
+  BASE_MODEL_PATH=${BASE_MODEL_PATH:-$REPO_ROOT/outputs/t2_motion_command/pretrain_t2m_8gpu/t2_motion_command_t2m_bones_seed_clean_dq1_8gpu/checkpoint-500000}
+  DATASET_PATH=${DATASET_PATH:-$REPO_ROOT/outputs/t2_motion_command/bones_seed_lerobot_clean_dq1}
+  MOTION_ROOT=${MOTION_ROOT:-/workspace/project/bones-seed-npz}
+  OUTPUT_DIR=${OUTPUT_DIR:-$REPO_ROOT/outputs/t2_motion_command/pretrain_t2m_physics_aux_8gpu}
+
+  log "REPO_ROOT=$REPO_ROOT"
+  log "STORAGE_ROOT=$STORAGE_ROOT"
+  log "DATASET_PATH=$DATASET_PATH"
+  log "MOTION_ROOT=$MOTION_ROOT"
+  log "OUTPUT_DIR=$OUTPUT_DIR"
+  log "TASK_LOCAL_ROOT=$TASK_LOCAL_ROOT"
+  log "TASK_CACHE_ROOT=$TASK_CACHE_ROOT"
+  log "HF_HOME=$HF_HOME"
+  log "HF_HUB_CACHE=$HF_HUB_CACHE"
+
+  for writable_path in "$TASK_LOCAL_ROOT" "$ENV_CACHE_ROOT" "$TASK_CACHE_ROOT"; do
+    case "$writable_path" in
+      /tmp/*) ;;
+      *) echo "task-local writable paths must be under /tmp: $writable_path" >&2; exit 2 ;;
+    esac
+  done
+
+  if [[ ! -f "$ENV_READY_MARKER" ]]; then
+    require_readable "$VENV_ARCHIVE"
+    require_readable "$PYTHON_ARCHIVE"
+    ZSTD_BIN=${ZSTD_BIN:-$STORAGE_ROOT/.codex-tools/zstd}
+    if [[ ! -x "$ZSTD_BIN" ]]; then
+      ZSTD_BIN=$(command -v zstd || command -v unzstd || true)
+    fi
+    if [[ -z "$ZSTD_BIN" ]]; then
+      log "zstd is missing; expected $STORAGE_ROOT/.codex-tools/zstd or zstd in PATH"
+      exit 2
+    fi
+    require_executable "$ZSTD_BIN"
+    log "expanding Python runtime and venv into $ENV_CACHE_ROOT"
+    rm -rf "$TASK_LOCAL_ROOT"
+    mkdir -p "$ENV_CACHE_ROOT"
+    "$ZSTD_BIN" -dc "$PYTHON_ARCHIVE" | tar -xf - -C "$ENV_CACHE_ROOT"
+    "$ZSTD_BIN" -dc "$VENV_ARCHIVE" | tar -xf - -C "$ENV_CACHE_ROOT"
+    touch "$ENV_READY_MARKER"
+  fi
+
+  require_dir "$HF_HOME"
+  require_dir "$HF_HUB_CACHE"
+  export USE_WANDB=${USE_WANDB:-1}
+  if [[ "$USE_WANDB" == "1" ]]; then
+    if [[ -z "${WANDB_API_KEY:-}" ]]; then
+      log "USE_WANDB=1 requires WANDB_API_KEY to be injected externally"
+      exit 2
+    fi
+    export WANDB_API_KEY
+  fi
+  export GROOT_PATCH_MISTRAL=1
+  export HF_HUB_OFFLINE=1
+  export HF_DATASETS_OFFLINE=1
+  export TRANSFORMERS_OFFLINE=1
+  export PATH=$ENV_ROOT/bin:$PYTHON_ROOT/bin:$PATH
+  export VIRTUAL_ENV=$ENV_ROOT
+  export HF_HOME
+  export HF_HUB_CACHE
+  export HUGGINGFACE_HUB_CACHE=$HF_HUB_CACHE
+  export TRANSFORMERS_CACHE=$HF_HUB_CACHE
+  export TORCH_HOME=$TASK_CACHE_ROOT/torch
+  export TRITON_CACHE_DIR=$TASK_CACHE_ROOT/triton
+  export TORCHINDUCTOR_CACHE_DIR=$TASK_CACHE_ROOT/torchinductor
+  export TMPDIR=$TASK_CACHE_ROOT/tmp
+  export PYTHONPATH=$REPO_ROOT${PYTHONPATH:+:$PYTHONPATH}
+  export BASE_MODEL_PATH DATASET_PATH MOTION_ROOT OUTPUT_DIR
+  mkdir -p \
+    "$TASK_CACHE_ROOT" \
+    "$TORCH_HOME" \
+    "$TRITON_CACHE_DIR" \
+    "$TORCHINDUCTOR_CACHE_DIR" \
+    "$TMPDIR" \
+    "$OUTPUT_DIR"
+
+  cd "$REPO_ROOT"
+
+  require_dir "$ENV_ROOT/bin"
+  require_readable "$ENV_ROOT/pyvenv.cfg"
+  require_readable "$ENV_ROOT/bin/activate"
+  require_executable "$PYTHON_ROOT/bin/python3.12"
+  ln -sfn "$PYTHON_ROOT/bin/python3.12" "$ENV_ROOT/bin/python"
+  sed -i -E "s|^home = .*|home = $PYTHON_ROOT/bin|" "$ENV_ROOT/pyvenv.cfg"
+  sed -i -E "s|^VIRTUAL_ENV=.*|VIRTUAL_ENV=\"$ENV_ROOT\"|" "$ENV_ROOT/bin/activate"
+  find "$ENV_ROOT/bin" -maxdepth 1 -type f -exec \
+    sed -i "1{/^#!.*python/s|^#!.*|#!$ENV_ROOT/bin/python|}" {} +
+  require_executable "$ENV_ROOT/bin/python"
+  source "$ENV_ROOT/bin/activate"
+
+  setup_cuda_compiler
+
+  python -c 'import sys, torch, gr00t; assert sys.version_info[:2] == (3, 12); assert torch.__version__.startswith("2.9.0"); assert torch.version.cuda.startswith("12.8"); print(sys.executable, torch.__version__, torch.version.cuda, torch.cuda.device_count(), gr00t.__file__)'
+  torchrun --help >/dev/null
+  GPU_COUNT=$(python -c 'import torch; print(torch.cuda.device_count())')
+  if [[ "$GPU_COUNT" -lt 8 ]]; then
+    log "expected at least 8 CUDA devices, got $GPU_COUNT"
+    exit 2
+  fi
+  if [[ ! -f "$BASE_MODEL_PATH/SUCCESS" && ! -f "$BASE_MODEL_PATH/config.json" ]]; then
+    log "base model/checkpoint is missing SUCCESS or config.json: $BASE_MODEL_PATH"
+    exit 2
+  fi
+  require_file "$BASE_MODEL_PATH/model-00001-of-00002.safetensors"
+  require_file "$BASE_MODEL_PATH/model-00002-of-00002.safetensors"
+  require_dir "$DATASET_PATH"
+  require_dir "$MOTION_ROOT"
+  require_readable "$DATASET_PATH/meta/info.json"
+  require_readable "$DATASET_PATH/meta/modality.json"
+
+  log "ensuring root-position sidecar is active (existing Parquet files are not rewritten)"
+  python scripts/add_t2_root_position_sidecar.py \
+    --dataset "$DATASET_PATH" \
+    --motion-root "$MOTION_ROOT" \
+    --replace-incomplete
+
+  python - <<'PY'
+  import json
+  import os
+  from pathlib import Path
+
+  root = Path(os.environ["DATASET_PATH"])
+  info = json.loads((root / "meta/info.json").read_text())
+  assert info["robot_type"] == "booster_t2_motion_command"
+  assert info["features"]["action"]["shape"] == [68]
+  assert info["features"]["observation.state"]["shape"] == [105]
+  assert info["features"]["root.position"]["shape"] == [3]
+  assert info["array_sidecars"]["root.position"]["shape"] == [3]
+  assert info["total_episodes"] > 0 and info["total_frames"] > 0
+  modality = json.loads((root / "meta/modality.json").read_text())
+  assert modality["action"]["motion_root_orientation_6d"]["end"] == 68
+  assert modality["action"]["motion_root_position"]["original_key"] == "root.position"
+  assert modality["state"]["root_orientation_6d"]["end"] == 105
+  sidecar_pattern = info["array_sidecars"]["root.position"]["path"]
+  first_sidecar = root / sidecar_pattern.format(episode_chunk=0)
+  last_chunk = (info["total_episodes"] - 1) // info["chunks_size"]
+  last_sidecar = root / sidecar_pattern.format(episode_chunk=last_chunk)
+  assert first_sidecar.is_file() and last_sidecar.is_file()
+  print(
+      f"validated T2 command dataset: {info['total_episodes']} episodes, "
+      f"{info['total_frames']} frames, raw action=68 + root.position=3, "
+      "raw state=105 -> policy state=6x71"
+  )
+  PY
+
+  export NUM_GPUS=8
+  export MASTER_PORT=${MASTER_PORT:-50137}
+  export GLOBAL_BATCH_SIZE=${GLOBAL_BATCH_SIZE:-768}
+  export DATALOADER_NUM_WORKERS=${DATALOADER_NUM_WORKERS:-4}
+  export MAX_STEPS=${MAX_STEPS:-500000}
+  export SAVE_STEPS=${SAVE_STEPS:-20000}
+  export DEPLOY_CHECKPOINT_STEPS=${DEPLOY_CHECKPOINT_STEPS:-100000}
+  export LEARNING_RATE=${LEARNING_RATE:-1e-4}
+  export EPISODE_SAMPLING_RATE=${EPISODE_SAMPLING_RATE:-1.0}
+  export SHARD_SIZE=${SHARD_SIZE:-1024}
+  export NUM_SHARDS_PER_EPOCH=${NUM_SHARDS_PER_EPOCH:-100000}
+  export EXPERIMENT_NAME=${EXPERIMENT_NAME:-t2_motion_command_t2m_bones_seed_clean_dq1_physics_aux_8gpu}
+  export WANDB_PROJECT=${WANDB_PROJECT:-gr00t-t2-motion-command}
+  export STATE_DROPOUT_PROB=${STATE_DROPOUT_PROB:-0.0}
+  export MOTION_AUX_COMPILE=${MOTION_AUX_COMPILE:-1}
+  export MOTION_AUX_VELOCITY_WEIGHT=${MOTION_AUX_VELOCITY_WEIGHT:-1.0}
+  export MOTION_AUX_ROOT_HEIGHT_WEIGHT=${MOTION_AUX_ROOT_HEIGHT_WEIGHT:-1.0}
+  export MOTION_AUX_ROOT_TRAJECTORY_WEIGHT=${MOTION_AUX_ROOT_TRAJECTORY_WEIGHT:-1.0}
+  export MOTION_AUX_ROOT_ORIENTATION_WEIGHT=${MOTION_AUX_ROOT_ORIENTATION_WEIGHT:-1.0}
+  export MOTION_AUX_ROOT_ANGULAR_VELOCITY_WEIGHT=${MOTION_AUX_ROOT_ANGULAR_VELOCITY_WEIGHT:-1.0}
+  export MOTION_AUX_FK_WEIGHT=${MOTION_AUX_FK_WEIGHT:-1.0}
+  export MOTION_AUX_FK_FRAME_STRIDE=${MOTION_AUX_FK_FRAME_STRIDE:-4}
+  export MOTION_AUX_ROOT_ANGULAR_VELOCITY_SCALE=${MOTION_AUX_ROOT_ANGULAR_VELOCITY_SCALE:-10.0}
+  export FIXED_EVAL_STEPS=${FIXED_EVAL_STEPS:-100000}
+  unset RESUME_FROM_CHECKPOINT
+
+  exec bash examples/T2MotionCommand/train_8gpu.sh

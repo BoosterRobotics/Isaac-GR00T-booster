@@ -1,0 +1,40 @@
+:root { font-family: system-ui, sans-serif; color: #242728; background: #fafbfb; color-scheme: light; letter-spacing: 0; }
+* { box-sizing: border-box; }
+body { margin: 0; display: grid; grid-template-columns: 270px minmax(0,1fr); }
+aside { height: 100dvh; position: sticky; top: 0; padding: 22px 16px; border-right: 1px solid #dce0e0; background: #f1f4f3; display: flex; flex-direction: column; }
+h1 { margin: 0; font-size: 21px; } h2 { margin: 0; font-size: 20px; }
+p { margin: 8px 0; font-size: 13px; color: #616b68; line-height: 1.6; }
+.filter-label { font-size: 12px; margin: 10px 0 5px; color: #616b68; }
+button, select { font: inherit; min-height: 36px; border: 1px solid #cdd5d1; border-radius: 4px; color: #29312d; background: white; padding: 6px 10px; }
+button { cursor: pointer; } button:hover { background: #eaf4ef; } button:disabled { opacity: .5; cursor: default; }
+select { max-width: 100%; }
+ol { list-style: none; padding: 0; margin: 16px 0 0; overflow-y: auto; flex: 1; }
+.episode { width: 100%; display: grid; grid-template-columns: 1fr auto; text-align: left; gap: 4px; margin: 0 0 5px; border-color: transparent; background: transparent; font-size: 12px; padding: 9px; }
+.episode.selected { background: white; border-color: #a4c6b8; border-left: 3px solid #277454; }
+.episode .task { grid-column: 1 / -1; color: #626d66; overflow-wrap: anywhere; }
+.episode .reviewed { color: #277454; } .episode .needs_attention { color: #a06b0b; } .episode .discarded { color: #9c4b4b; }
+main { width: 100%; max-width: 1080px; padding: 22px 32px; }
+header { display: flex; justify-content: space-between; gap: 12px; }
+#status { align-self: center; font-size: 13px; color: #277454; white-space: nowrap; }
+.video-toolbar { display: flex; justify-content: space-between; gap: 12px; margin: 12px 0; max-width: 780px; }
+.ego-badge { align-self: center; font-size: 12px; color: #277454; }
+.navigation { display: flex; gap: 6px; } .navigation button, .playback button { width: 38px; height: 36px; padding: 0; font-size: 20px; }
+video { width: 100%; max-width: 780px; aspect-ratio: 544 / 448; max-height: 49vh; background: #151716; display: block; object-fit: contain; }
+.playback { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; }
+output { width: 98px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+section { border-top: 1px solid #dce0e0; margin-top: 18px; padding-top: 14px; max-width: 780px; }
+.section-label { display: block; font-size: 12px; color: #67716c; margin-bottom: 7px; }
+#taskSelect { width: 100%; }
+.quick-task-header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.quick-task-header .section-label { margin: 0; }
+.quick-task-hint { color: #87918c; font-size: 11px; }
+.quick-tasks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.quick-task { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px 8px; font-size: 12px; }
+.quick-task.selected { border-color: #277454; background: #eaf4ef; color: #205d43; box-shadow: inset 0 0 0 1px #277454; }
+.new-task { display: flex; gap: 8px; margin-top: 10px; }
+.new-task input { flex: 1; min-width: 0; font: inherit; min-height: 36px; border: 1px solid #cdd5d1; border-radius: 4px; padding: 6px 10px; }
+#taskText { min-height: 21px; font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.actions label { margin-right: auto; font-size: 13px; } .primary { background: #277454; border-color: #277454; color: white; } .primary:hover { background: #205d43; }
+#message { min-height: 20px; color: #277454; }
+@media(max-width: 740px) { body { grid-template-columns: 1fr; } aside { position: static; height: 245px; padding: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; border-right: 0; border-bottom: 1px solid #dce0e0; } aside h1 { font-size: 19px; } #progress { margin: 0; align-self: center; text-align: right; } .filter-label { display: none; } ol { grid-column: 1 / -1; margin: 0; } main { padding: 16px 14px; } h2 { font-size: 17px; } video { max-height: 46vh; } .quick-tasks { grid-template-columns: repeat(2, minmax(0, 1fr)); } .new-task { flex-direction: column; } }

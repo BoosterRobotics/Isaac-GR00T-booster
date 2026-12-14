@@ -1,0 +1,121 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>T2 Motion Lab</title>
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">T2</span><span>Motion Lab</span></div>
+      <div class="top-meta"><span id="runtime-status" class="status-pill loading">CONNECTING</span><span id="runtime-mode" class="mono">ROLLOUT / 50 HZ</span></div>
+    </header>
+    <main class="shell">
+      <section class="intro-row">
+        <div>
+          <p class="eyebrow">TEXT TO MOTION / DEPLOYMENT SANDBOX</p>
+          <h1>Command the controlled motion.</h1>
+          <p id="checkpoint-summary" class="subhead">Loading the T2 checkpoint contract.</p>
+        </div>
+        <div class="contract-badge"><span class="dot"></span><span id="contract-text">Loading checkpoint contract</span></div>
+      </section>
+
+      <section class="workspace">
+        <aside class="control-panel panel">
+          <div class="panel-head"><span class="section-kicker">01 / COMMAND</span><span id="gen-count" class="mono muted">0 RUNS</span></div>
+          <label for="prompt">Motion instruction</label>
+          <textarea id="prompt" maxlength="240" spellcheck="false">Stand naturally and wave with both hands.</textarea>
+          <div class="prompt-presets">
+            <button class="preset" data-prompt="Reach forward with both arms, then return to neutral.">REACH</button>
+            <button class="preset" data-prompt="Shift your weight left and make a small greeting wave.">SHIFT + WAVE</button>
+            <button class="preset" data-prompt="Stand naturally and wave with both hands.">WAVE</button>
+          </div>
+          <div class="field-row">
+            <div class="field"><label for="seed">Seed</label><input id="seed" type="number" value="42" min="0" max="999999" /></div>
+            <div class="field"><label for="denoise">Denoise <output id="denoise-value">4</output></label><input id="denoise" type="range" value="4" min="1" max="16" /></div>
+            <div class="field"><label for="replan">Replan frames</label><input id="replan" type="number" value="10" min="1" max="40" /></div>
+          </div>
+          <div class="field-row smoothing-row">
+            <div class="field"><label for="action-smoothing">Gaussian sigma <output id="action-smoothing-value">6.0</output>f</label><input id="action-smoothing" type="range" value="6" min="0" max="10" step="0.1" /></div>
+            <div class="field"><label for="action-smoothing-mode">Method</label><select id="action-smoothing-mode"><option value="bspline">B-spline</option><option value="gaussian">Gaussian</option></select></div>
+            <div class="field"><label for="action-smoothing-lambda">B-spline lambda <output id="action-smoothing-lambda-value">81</output></label><input id="action-smoothing-lambda" type="range" value="81" min="0" max="200" step="1" /></div>
+            <div class="field smoothing-help"><span>Uses executed history plus future references.</span></div>
+          </div>
+          <div class="field-row schedule-row">
+            <div class="field"><label for="inference-schedule">Inference schedule</label><select id="inference-schedule"><option value="fixed_frequency">Fixed frequency</option><option value="realtime_chunking">Real-time chunking</option></select></div>
+            <div class="field rtc-field"><label for="rtc-overlap">RTC overlap</label><input id="rtc-overlap" type="number" value="20" min="1" max="39" /></div>
+            <div class="field rtc-field"><label for="rtc-frozen">RTC frozen</label><input id="rtc-frozen" type="number" value="4" min="0" max="38" /></div>
+          </div>
+          <div class="field-row rtc-ramp-row">
+            <div class="field rtc-field"><label for="rtc-ramp">RTC ramp rate</label><input id="rtc-ramp" type="number" value="6" min="0.01" max="100" step="0.1" /></div>
+            <div class="field schedule-help"><span>RTC uses the model's normalized action tail as the inpainting prefix.</span></div>
+          </div>
+          <div class="target-picker">
+            <label for="execution-target">Execution target</label>
+            <select id="execution-target">
+              <option value="local">Local MuJoCo window</option>
+              <option value="robot">Robot bridge status</option>
+            </select>
+            <small id="execution-target-copy">Generate and play the native MuJoCo rollout.</small>
+          </div>
+          <label class="rollout-mode" for="simulate">
+            <span><b>MuJoCo simulation</b><small id="rollout-mode-copy">EQD controller, contacts and physics</small></span>
+            <input id="simulate" type="checkbox" checked />
+            <span class="toggle-track" aria-hidden="true"><span></span></span>
+          </label>
+          <button id="generate" class="primary-button" disabled><span class="button-dot"></span> Generate local plan</button>
+          <div class="divider"></div>
+          <div class="panel-head"><span class="section-kicker">02 / PLAYBACK</span><span id="frame-readout" class="mono muted">FRAME 00 / 40</span></div>
+          <div class="execution-controls">
+            <button id="step" class="control-button" disabled>Advance 10 frames</button>
+            <button id="run" class="control-button" disabled>Play rollout</button>
+            <button id="reset" class="control-button ghost">Reset</button>
+          </div>
+          <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
+          <div class="execution-note"><span class="pulse"></span><span id="execution-note-copy">EQD runs every frame · GR00T replans every <b id="replan-note">10 frames</b></span></div>
+          <div class="divider"></div>
+          <div class="panel-head"><span class="section-kicker">03 / DEPLOYMENT CONTRACT</span></div>
+          <div class="contract-list">
+            <div><span>Input</span><b id="contract-input">loading</b></div>
+            <div><span>Output</span><b id="contract-output">loading</b></div>
+            <div><span>Controller</span><b id="controller-status">loading 680D EQD input</b></div>
+            <div><span>Root position</span><b id="contract-root-position">loading</b></div>
+            <div><span>Execution</span><b id="execution-contract">loading</b></div>
+          </div>
+          <div class="robot-bridge-box">
+            <div class="panel-head"><span class="section-kicker">04 / BRIDGE STATUS</span><span id="robot-bridge-status" class="mono muted">NOT CONFIGURED</span></div>
+            <div class="robot-bridge-row"><input id="robot-bridge-url" type="url" placeholder="http://ROBOT_IP:8090" /><button id="robot-bridge-connect" class="control-button">Connect</button></div>
+            <small id="robot-bridge-copy" class="robot-bridge-copy">Robot target is disabled until a bridge URL is configured.</small>
+            <pre id="robot-reference-diagnostics" class="robot-reference-diagnostics">MEASURED  --
+REFERENCE --</pre>
+          </div>
+        </aside>
+
+        <section class="stage-panel panel">
+          <div class="stage-head"><div><span id="stage-mode-kicker" class="section-kicker">LOCAL ROLLOUT STATUS</span><h2 id="stage-title">Waiting for a motion plan</h2></div><div class="stage-tags"><span id="execution-mode-tag" class="tag">MODE LOADING</span><span class="tag">AR REPLAN</span><span id="root-position-tag" class="tag orange">ROOT CONTRACT LOADING</span></div></div>
+          <div class="telemetry-grid">
+            <div class="telemetry"><span>Current frame</span><strong id="telemetry-frame">--</strong><small>receding-horizon buffer</small></div>
+            <div class="telemetry"><span>Controller residual</span><strong id="telemetry-mag">--</strong><small>policy-order L2 norm</small></div>
+            <div class="telemetry"><span>Last inference</span><strong id="telemetry-latency">--</strong><small>latest policy call</small></div>
+            <div class="telemetry"><span>Replan interval</span><strong id="telemetry-replan">10f</strong><small>at 50 Hz</small></div>
+            <div class="telemetry"><span>Async planner</span><strong id="telemetry-planner">IDLE</strong><small id="telemetry-planner-copy">0f latency compensated</small></div>
+            <div class="telemetry"><span>Control loop</span><strong id="telemetry-control-rate">--</strong><small id="telemetry-control-copy">0 deadline misses</small></div>
+            <div class="telemetry"><span id="telemetry-time-label">Rollout time</span><strong id="telemetry-sim-time">--</strong><small id="telemetry-time-copy">at 50 Hz</small></div>
+            <div class="telemetry"><span>Contacts</span><strong id="telemetry-contacts">--</strong><small id="telemetry-contact-copy">plant contact count</small></div>
+          </div>
+        </section>
+      </section>
+
+      <section class="lower-grid">
+        <section class="log-panel panel"><div class="panel-head"><span class="section-kicker">EVENT LOG</span><button id="clear-log" class="text-button">Clear</button></div><div id="event-log" class="event-log"><div class="log-line muted"><span>--:--:--</span><b>Waiting for runtime</b></div></div></section>
+      </section>
+      <footer><span>LOCAL DEPLOYMENT CONSOLE</span><span class="mono" id="model-path">checkpoint loading…</span><span>ROBOT BRIDGE OPTIONAL</span></footer>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "subtasks": [
+    {
+      "id": "approach_object",
+      "label": "接近目标物",
+      "definition": "末端执行器或机器人主体朝目标物移动，但尚未形成抓取。"
+    },
+    {
+      "id": "grasp_object",
+      "label": "抓取目标物",
+      "definition": "从手接触目标物开始，到目标物被稳定控制为止。"
+    },
+    {
+      "id": "transport_object",
+      "label": "移动目标物",
+      "definition": "已抓住目标物后，将其移动到目标区域。"
+    },
+    {
+      "id": "place_object",
+      "label": "放置目标物",
+      "definition": "将目标物放到目标位置并释放。"
+    }
+  ]
+}

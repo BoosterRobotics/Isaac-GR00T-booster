@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "subtasks": [
+    {
+      "id": "approach_workspace",
+      "label": "接近工作区",
+      "definition": "从机器人开始为本次任务移动，到双手或末端开始与箱子建立抓取接触前。初始静止等待不标注。"
+    },
+    {
+      "id": "lift_box",
+      "label": "搬起箱子",
+      "definition": "从双手离开一般姿态并开始向箱子合拢，到接触、抓住并将箱子抬离原始支撑面且稳定持住为止。"
+    },
+    {
+      "id": "carry_box_to_clear_table_space",
+      "label": "搬运到桌子空处",
+      "definition": "从箱子被稳定搬起后开始，移动箱子并调整其位置和朝向，使其对准空闲桌面区域；在箱子首次接触目标桌面前结束。"
+    },
+    {
+      "id": "place_box",
+      "label": "放下箱子",
+      "definition": "从箱子首次接触目标桌面开始，到双手松开箱子并回到一般正常姿态为止。"
+    },
+    {
+      "id": "retract_and_finish",
+      "label": "收手结束",
+      "definition": "仅在双手已回到一般正常姿态后，仍存在独立的收尾动作时标注；否则不使用此 subtask。最终静止等待不标注。"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+[project]
+name = "gr00t-jetson-inference"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "albumentations==1.4.18",
+    "diffusers==0.35.1",
+    "dm-tree==0.1.8",
+    "einops==0.8.1",
+    "huggingface-hub[cli]",
+    "msgpack==1.1.0",
+    "msgpack-numpy==0.4.8",
+    "numpy==1.26.4",
+    "onnx==1.19.1",
+    "onnxscript",
+    "opencv-python-headless>=4.5,<4.13",
+    "pandas==2.2.3",
+    "pillow",
+    "pyyaml",
+    "pyzmq==27.0.1",
+    "scipy==1.15.3",
+    "tensorrt-cu13>=10.16.0.72,<11",
+    "tensorrt-cu13-libs>=10.16.0.72,<11",
+    "torch==2.13.0",
+    "torchvision==0.28.0",
+    "tqdm",
+    "transformers==4.57.6",
+    "tyro==0.9.17",
+]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'linux' and platform_machine == 'aarch64'"]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu132" }]
+torchvision = [{ index = "pytorch-cu132" }]
+tensorrt-cu13 = [{ index = "nvidia-pypi" }]
+tensorrt-cu13-libs = [{ index = "nvidia-pypi" }]
+
+[[tool.uv.index]]
+name = "nvidia-pypi"
+url = "https://pypi.nvidia.com"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true

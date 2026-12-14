@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Episode Task 标注</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <aside>
+    <h1>Episode Task 标注</h1>
+    <p id="progress">加载中</p>
+    <label class="filter-label" for="filter">标注状态</label>
+    <select id="filter">
+      <option value="all">全部</option>
+      <option value="pending">待标注</option>
+      <option value="reviewed">已确认</option>
+      <option value="needs_attention">需要复查</option>
+      <option value="discarded">已丢弃</option>
+    </select>
+    <label class="filter-label" for="taskFilter">任务筛选</label>
+    <select id="taskFilter"><option value="all">全部任务</option></select>
+    <ol id="episodes"></ol>
+  </aside>
+  <main>
+    <header>
+      <div><h2 id="title">选择 Episode</h2><p id="original"></p></div>
+      <span id="status"></span>
+    </header>
+    <div class="video-toolbar">
+      <span class="ego-badge">仅显示 egocentric / ego_view</span>
+      <div class="navigation"><button id="previous" title="上一条" aria-label="上一条">&#8592;</button><button id="next" title="下一条" aria-label="下一条">&#8594;</button></div>
+    </div>
+    <video id="video" controls preload="metadata"></video>
+    <div class="playback"><button id="back" title="后退一秒" aria-label="后退一秒">&#8630;</button><output id="time">0.00 s</output><button id="forward" title="前进一秒" aria-label="前进一秒">&#8631;</button><select id="speed" aria-label="播放速度"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="1.5">1.5x</option><option value="2">2x</option></select></div>
+    <section>
+      <label class="section-label" for="taskSelect">Task 描述（保存会直接覆盖数据集原始标注）</label>
+      <select id="taskSelect"></select>
+      <div class="quick-task-header">
+        <span class="section-label">常用任务（按当前数据集出现次数）</span>
+        <span class="quick-task-hint">点击即可选择</span>
+      </div>
+      <div id="quickTasks" class="quick-tasks" aria-label="常用任务快捷选项"></div>
+      <div class="new-task"><input id="newTask" type="text" maxlength="500" placeholder="新建任务，例如：move the box from table to floor"><button id="addTask">加入任务库</button></div>
+      <p id="taskText"></p>
+      <div class="actions"><label><input id="attention" type="checkbox"> 需要复查</label><label><input id="discarded" type="checkbox"> 丢弃该 episode</label><button id="save">保存</button><button id="saveNext" class="primary">保存并下一条</button></div>
+      <p id="message" role="status"></p>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

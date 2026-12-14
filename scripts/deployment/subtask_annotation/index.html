@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Subtask Review</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <aside>
+      <h1>Subtask Review</h1>
+      <p id="taxonomy"></p>
+      <div class="filters"><button id="showAll" class="active">全部</button><button id="showPending">待审核</button><button id="showProposed">有候选</button></div>
+      <ol id="episodes"></ol>
+    </aside>
+    <main>
+      <header><strong id="title">选择一条数据</strong><span id="status"></span></header>
+      <video id="video" controls preload="metadata"></video>
+      <section class="seek-controls">
+        <button id="jumpBack" title="后退 1 秒">&#9664;</button><output id="currentTime">0.000 s</output><button id="jumpForward" title="前进 1 秒">&#9654;</button>
+        <button id="useProposal">载入 Qwen 候选</button>
+      </section>
+      <section class="editor">
+        <h2>正式标签</h2>
+        <div id="segments"></div>
+        <div class="new-segment">
+          <select id="subtask"></select>
+          <label>起点 <input id="start" type="number" min="0" step="0.01"></label><button id="setStart">当前</button>
+          <label>终点 <input id="end" type="number" min="0" step="0.01"></label><button id="setEnd">当前</button>
+          <button id="addSegment">添加区间</button>
+        </div>
+        <div class="actions"><label><input id="needsAttention" type="checkbox"> 需要复查</label><button id="save">保存审核结果</button></div>
+      </section>
+      <section class="proposal"><h2>Qwen 候选</h2><div id="proposal">尚未生成候选。</div></section>
+    </main>
+    <template id="segmentTemplate"><div class="segment"><span class="segment-name"></span><span class="segment-time"></span><button class="seek-segment" title="跳到起点">&#9654;</button><button class="remove-segment" title="删除">&#215;</button></div></template>
+    <script src="/app.js"></script>
+  </body>
+</html>

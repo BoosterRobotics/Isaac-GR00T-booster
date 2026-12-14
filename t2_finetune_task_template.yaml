@@ -1,0 +1,36 @@
+version: v1
+
+# Copy this file to the task-submit directory, then edit only the block below.
+# The runner resolves the target to the matching modality config:
+#   motion_token   -> 64D motion token + 6D left hand + 6D right hand
+#   motion_command -> 68D motion command + 6D left hand + 6D right hand
+image: 192.168.6.2:5000/ai/booster-train:isaaclab2.2.1_isaacsim5.0.0
+
+resources:
+  gpu: 4
+  cpu: 64
+  memory: "512Gi"
+  scratchSize: "100Gi"
+  shm: "32Gi"
+
+mounts:
+  - hostPath: /Workspace2/liuxinpeng
+    mountPath: /workspace/project/liuxinpeng
+
+command: |
+  #!/usr/bin/env bash
+  set -Eeuo pipefail
+
+  # ===== EDIT THIS BLOCK FOR EACH EXPERIMENT =====
+  export T2_TARGET=motion_token
+  export DATASET_PATH=/workspace/project/Isaac-GR00T/data/t2_toys
+  export BASE_MODEL_PATH=/workspace/project/Isaac-GR00T/checkpoints/GR00T-N1.7-3B
+  export OUTPUT_DIR=/workspace/project/Isaac-GR00T/outputs/t2_finetune/example
+
+  # ===== OPTIONAL RESOURCE/BUDGET OVERRIDES =====
+  export NUM_GPUS=4
+  export GLOBAL_BATCH_SIZE=64
+  export MAX_STEPS=40000
+  export SAVE_STEPS=20000
+
+  exec bash /workspace/project/Isaac-GR00T/scripts/run_t2_finetune_task.sh

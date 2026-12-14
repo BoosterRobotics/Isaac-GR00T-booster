@@ -1,0 +1,9 @@
+# Python packages used by the packaged robot-side bridge and EQD launcher.
+numpy
+onnx
+pyzmq
+msgpack
+msgpack-numpy
+
+# TensorRT Python bindings must match the robot's installed TensorRT/CUDA.
+# ROS2/booster_interface are supplied by the robot image and are not pip deps.
