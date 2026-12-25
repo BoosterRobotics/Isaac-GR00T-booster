@@ -18,7 +18,7 @@
 
 ## 数据采集
 
-通过遥操作采集自己的 T2 示教数据，并转换为 GR00T 兼容的 LeRobot 格式。采集和转换工具见 [Booster 全身遥操作仓库](https://gitee.com/booster_robotics/booster_whole_body_teleoperation.git)。
+通过遥操作采集自己的 T2 示教数据，并转换为 GR00T 兼容的 LeRobot 格式。采集和转换工具见 [Booster 全身遥操作仓库](https://github.com/BoosterRobotics/booster_teleop)。
 
 **数据采集和部署必须使用同一个机器人侧运控 policy。**
 
@@ -54,7 +54,7 @@ bash examples/finetune.sh \
 
 ### 服务器部署
 
-服务器部署流程见 [Booster 全身遥操作仓库](https://gitee.com/booster_robotics/booster_whole_body_teleoperation)。机器人启动脚本通过 ROS 自动识别 Revo2 或 EG2。使用 EG2 checkpoint 时，在 GR00T 会话设置 `T2_GR00T_EMBODIMENT=BOOSTER_T2_MOTION_TOKEN_EG2`。Revo2 使用默认的 embodiment。
+服务器部署流程见 [Booster 全身遥操作仓库](https://github.com/BoosterRobotics/booster_teleop)。机器人启动脚本通过 ROS 自动识别 Revo2 或 EG2。使用 EG2 checkpoint 时，在 GR00T 会话设置 `T2_GR00T_EMBODIMENT=BOOSTER_T2_MOTION_TOKEN_EG2`。Revo2 使用默认的 embodiment。
 
 ### T2 板端 Jetson Thor
 

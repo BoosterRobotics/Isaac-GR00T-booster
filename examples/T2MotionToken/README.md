@@ -22,7 +22,7 @@ video player. Click a preview or "View/download MP4" to access the original vide
 
 Record your own T2 demonstrations through teleoperation and convert them to the
 GR00T-compatible LeRobot format. The collection and conversion tools are in the
-[Booster whole-body teleoperation repository](https://gitee.com/booster_robotics/booster_whole_body_teleoperation.git).
+[Booster whole-body teleoperation repository](https://github.com/BoosterRobotics/booster_teleop).
 
 **Use the same robot-side motion control policy for data collection and
 deployment.**
@@ -73,7 +73,7 @@ Use the same motion control policy ONNX as in data collection.
 
 ### Server deployment
 
-Follow the [Booster whole-body teleoperation repository](https://gitee.com/booster_robotics/booster_whole_body_teleoperation) for server deployment. The robot launcher detects Revo2 or EG2 over ROS. For an EG2 checkpoint, set `T2_GR00T_EMBODIMENT=BOOSTER_T2_MOTION_TOKEN_EG2` in the GR00T session. Revo2 uses the default embodiment.
+Follow the [Booster whole-body teleoperation repository](https://github.com/BoosterRobotics/booster_teleop) for server deployment. The robot launcher detects Revo2 or EG2 over ROS. For an EG2 checkpoint, set `T2_GR00T_EMBODIMENT=BOOSTER_T2_MOTION_TOKEN_EG2` in the GR00T session. Revo2 uses the default embodiment.
 
 ### Onboard Jetson Thor on T2
 

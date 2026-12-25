@@ -32,7 +32,7 @@ whole-body motion tokens with Revo2 or EG2 end-effector commands.
 
 ### T2 Quick Start
 
-1. **Collect data.** Record demonstrations with [Booster whole-body teleoperation](https://gitee.com/booster_robotics/booster_whole_body_teleoperation)
+1. **Collect data.** Record demonstrations with [Booster whole-body teleoperation](https://github.com/BoosterRobotics/booster_teleop)
    and convert them to the GR00T-compatible LeRobot format. The [sample dataset](https://huggingface.co/datasets/BoosterRobotics/Isaac-GR00T-Booster-T2-Hello-World-Data)
    shows the expected format.
 2. **Fine-tune.** Use [the T2 motion-token configuration](examples/T2MotionToken/t2_motion_token_config.py)
@@ -180,24 +180,18 @@ git clone --recurse-submodules https://github.com/NVIDIA/Isaac-GR00T
 cd Isaac-GR00T
 ```
 
-#### Gitee Mirror and LFS Assets
+#### Booster Repository and LFS Assets
 
-The [Booster Gitee mirror](https://gitee.com/booster_robotics/isaac-gr00t-booster)
-provides source code and Git LFS pointer files. **We do not host or distribute
-LFS binary assets through this mirror.** Users must download any required upstream
-demo datasets, videos/GIFs, and prebuilt wheels directly from NVIDIA's repository.
-This restriction applies to Git LFS-tracked files, not the
-[Booster T2 demo](#booster-t2-demo) and sample rollouts under `media/`.
-
-Clone the Gitee mirror with automatic LFS downloads disabled:
+Clone the [Booster GR00T repository](https://github.com/BoosterRobotics/Isaac-GR00T-booster)
+with automatic LFS downloads disabled:
 
 ```sh
-GIT_LFS_SKIP_SMUDGE=1 git clone --recurse-submodules git@gitee.com:booster_robotics/isaac-gr00t-booster.git
-cd isaac-gr00t-booster
+GIT_LFS_SKIP_SMUDGE=1 git clone --recurse-submodules https://github.com/BoosterRobotics/Isaac-GR00T-booster
+cd Isaac-GR00T-booster
 ```
 
-When these assets are needed, download the files referenced by the current checkout
-from NVIDIA's upstream (requires access to GitHub):
+To download upstream Git LFS assets such as demo datasets, videos, and prebuilt
+wheels, fetch the files referenced by your checkout from NVIDIA's repository:
 
 ```sh
 git remote add upstream https://github.com/NVIDIA/Isaac-GR00T.git
@@ -206,10 +200,7 @@ git lfs checkout
 ```
 
 To download only demo data, use `git lfs fetch --include='demo_data/**' upstream HEAD`
-instead of the unrestricted fetch, then run `git lfs checkout`. Do not run
-`git lfs pull` against the Gitee `origin`: this mirror does not provide the LFS
-assets. Until downloaded, the corresponding demo data, media, and wheels remain
-pointer files and cannot be used as binary assets.
+instead of the unrestricted fetch, then run `git lfs checkout`.
 
 If you've already cloned without submodules, initialize them separately:
 
